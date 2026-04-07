@@ -1,0 +1,1053 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hydrologic Statistics — Interactive Lab</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600;700&family=Source+Serif+4:ital,wght@0,300;0,400;0,600;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #f5f3ee;
+  --bg-card: #ffffff;
+  --text: #1a1a1a;
+  --text-muted: #6b6560;
+  --accent: #1565c0;
+  --accent-light: #e3f0fc;
+  --accent-dark: #0d3b6e;
+  --water: #2196f3;
+  --water-light: #bbdefb;
+  --water-dark: #0b4f8a;
+  --flood: #d32f2f;
+  --flood-light: #fde8e8;
+  --drought: #e65100;
+  --green: #2e7d32;
+  --border: #d6d0c8;
+  --shadow: 0 2px 12px rgba(0,0,0,0.06);
+  --radius: 8px;
+  --mono: 'IBM Plex Mono', monospace;
+  --serif: 'Source Serif 4', Georgia, serif;
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+body { font-family:var(--serif); background:var(--bg); color:var(--text); line-height:1.6; min-height:100vh; }
+
+.header { background:var(--accent-dark); color:white; padding:1.5rem 2rem; }
+.header h1 { font-family:var(--mono); font-size:1.5rem; font-weight:700; letter-spacing:-0.5px; }
+.header .subtitle { font-size:0.9rem; opacity:0.7; font-family:var(--mono); }
+
+.tab-nav { display:flex; background:#0d3b6e; padding:0 1rem; gap:2px; overflow-x:auto; -webkit-overflow-scrolling:touch; }
+.tab-nav button { font-family:var(--mono); font-size:0.8rem; padding:0.75rem 1.2rem; background:transparent; color:rgba(255,255,255,0.6); border:none; cursor:pointer; white-space:nowrap; border-bottom:3px solid transparent; transition:all 0.2s; }
+.tab-nav button:hover { color:rgba(255,255,255,0.9); }
+.tab-nav button.active { color:white; border-bottom-color:#64b5f6; background:rgba(255,255,255,0.08); }
+
+.main { max-width:1200px; margin:0 auto; padding:1.5rem; }
+.tab-content { display:none; }
+.tab-content.active { display:block; }
+
+.card { background:var(--bg-card); border:1px solid var(--border); border-radius:var(--radius); padding:1.5rem; margin-bottom:1.5rem; box-shadow:var(--shadow); }
+.card h2 { font-family:var(--mono); font-size:1.1rem; color:var(--accent-dark); margin-bottom:0.75rem; padding-bottom:0.5rem; border-bottom:2px solid var(--accent-light); }
+.card h3 { font-family:var(--mono); font-size:0.95rem; color:var(--text); margin:1rem 0 0.5rem; }
+
+.concept-box { background:var(--accent-light); border-left:4px solid var(--accent); padding:1rem 1.25rem; border-radius:0 var(--radius) var(--radius) 0; margin:1rem 0; font-size:0.95rem; }
+.concept-box code { font-family:var(--mono); background:rgba(21,101,192,0.1); padding:0.15em 0.4em; border-radius:3px; font-size:0.9em; }
+.warning-box { background:var(--flood-light); border-left:4px solid var(--flood); padding:1rem 1.25rem; border-radius:0 var(--radius) var(--radius) 0; margin:1rem 0; font-size:0.95rem; }
+
+.controls { display:flex; flex-wrap:wrap; gap:1rem; align-items:flex-end; margin:1rem 0; }
+.control-group { display:flex; flex-direction:column; gap:0.3rem; }
+.control-group label { font-family:var(--mono); font-size:0.75rem; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.5px; }
+input[type="number"], input[type="text"], select { font-family:var(--mono); font-size:0.9rem; padding:0.5rem 0.75rem; border:1.5px solid var(--border); border-radius:5px; background:white; color:var(--text); width:140px; }
+input[type="range"] { width:200px; accent-color:var(--accent); }
+button.btn { font-family:var(--mono); font-size:0.85rem; padding:0.55rem 1.2rem; border:none; border-radius:5px; cursor:pointer; transition:all 0.15s; font-weight:600; }
+.btn-primary { background:var(--accent); color:white; }
+.btn-primary:hover { background:var(--accent-dark); }
+.btn-secondary { background:var(--border); color:var(--text); }
+.btn-secondary:hover { background:#c4beb6; }
+.btn-small { font-size:0.75rem; padding:0.35rem 0.8rem; }
+
+canvas { width:100%; border:1px solid var(--border); border-radius:var(--radius); background:white; }
+
+.data-table { width:100%; border-collapse:collapse; font-family:var(--mono); font-size:0.82rem; margin:1rem 0; }
+.data-table th { background:var(--accent-dark); color:white; padding:0.5rem 0.75rem; text-align:left; font-weight:600; position:sticky; top:0; }
+.data-table td { padding:0.4rem 0.75rem; border-bottom:1px solid var(--border); }
+.data-table tr:nth-child(even) { background:#faf9f7; }
+.data-table-wrap { max-height:350px; overflow-y:auto; border:1px solid var(--border); border-radius:var(--radius); }
+
+.result-display { font-family:var(--mono); font-size:1.4rem; font-weight:700; color:var(--accent); text-align:center; padding:1rem; margin:1rem 0; }
+.result-display .label { font-size:0.75rem; color:var(--text-muted); font-weight:400; text-transform:uppercase; letter-spacing:1px; }
+.result-row { display:flex; justify-content:center; gap:3rem; flex-wrap:wrap; }
+
+.two-col { display:grid; grid-template-columns:1fr 1fr; gap:1.5rem; }
+
+/* Tooltip active state for tap interaction */
+.tooltip-active {
+  background: var(--accent-dark);
+  color: white !important;
+  padding: 0.5rem 0.75rem;
+  border-radius: 5px;
+  font-size: 0.82rem;
+  line-height: 1.4;
+}
+
+@media (max-width:800px) {
+  .two-col { grid-template-columns:1fr; }
+  .tab-nav button { font-size:0.72rem; padding:0.6rem 0.8rem; }
+  .tab-nav { gap:0; }
+  .header h1 { font-size:1.2rem; }
+  .card { padding:1rem; }
+  .card h2 { font-size:1rem; }
+  .controls { gap:0.75rem; }
+  input[type="number"], input[type="text"], select { width:120px; font-size:1rem; padding:0.6rem; }
+  button.btn { padding:0.65rem 1.2rem; font-size:0.9rem; min-height:44px; }
+  .btn-small { min-height:44px; padding:0.5rem 1rem; font-size:0.82rem; }
+  .quiz-q .answer-row { gap:0.5rem; }
+  .quiz-q .q-input { width:140px; font-size:1rem; padding:0.6rem; }
+  .data-table { font-size:0.72rem; }
+  .data-table th, .data-table td { padding:0.3rem 0.5rem; }
+  .concept-box, .warning-box { padding:0.75rem 1rem; font-size:0.88rem; }
+  .result-display { font-size:1.1rem; }
+  .result-row { gap:1.5rem; }
+  canvas.interactive { touch-action:none; }
+}
+
+.steps { display:flex; gap:0.5rem; margin:1rem 0; flex-wrap:wrap; }
+.step { font-family:var(--mono); font-size:0.75rem; padding:0.3rem 0.8rem; border-radius:20px; background:var(--border); color:var(--text-muted); }
+.step.active { background:var(--accent); color:white; }
+.step.done { background:var(--green); color:white; }
+
+/* QUIZ STYLES */
+.quiz-q { background:#fffef5; border:1.5px solid #e8d44d; border-radius:var(--radius); padding:1.25rem; margin:1rem 0; }
+.quiz-q .q-label { font-family:var(--mono); font-size:0.8rem; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.5px; margin-bottom:0.25rem; }
+.quiz-q p.q-text { font-weight:600; margin-bottom:0.75rem; font-size:1rem; }
+.quiz-q .answer-row { display:flex; align-items:center; gap:0.75rem; flex-wrap:wrap; }
+.quiz-q input.q-input { width:160px; font-family:var(--mono); font-size:1rem; padding:0.5rem 0.75rem; border:2px solid var(--border); border-radius:5px; }
+.quiz-q .q-unit { font-family:var(--mono); font-size:0.9rem; color:var(--text-muted); }
+.quiz-q .q-feedback { margin-top:0.75rem; padding:0.75rem; border-radius:5px; font-size:0.9rem; display:none; }
+.quiz-q .q-feedback.correct { display:block; background:#e8f5e9; color:#2e7d32; border:1px solid #a5d6a7; }
+.quiz-q .q-feedback.incorrect { display:block; background:#fde8e8; color:#c62828; border:1px solid #ef9a9a; }
+.quiz-q .q-feedback.partial { display:block; background:#fff8e1; color:#f57f17; border:1px solid #ffe082; }
+
+.quiz-score { font-family:var(--mono); font-size:1.1rem; padding:1rem; text-align:center; border-radius:var(--radius); margin:1rem 0; }
+
+.footer { text-align:center; padding:2rem; color:var(--text-muted); font-family:var(--mono); font-size:0.75rem; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>Hydrologic Statistics</h1>
+  <div class="subtitle">Interactive Lab — CRSS/FANR 3060</div>
+</div>
+
+<div class="tab-nav" id="tabNav">
+  <button class="active" onclick="showTab('ri')">Recurrence Intervals</button>
+  <button onclick="showTab('ffa')">Flood Frequency Analysis</button>
+  <button onclick="showTab('fdc')">Flow Duration Curves</button>
+  <button onclick="showTab('stationarity')">Stationarity</button>
+  <button onclick="showTab('quiz')">Check Understanding</button>
+</div>
+
+<div class="main">
+
+<!-- =============== TAB 1: RECURRENCE INTERVALS =============== -->
+<div class="tab-content active" id="tab-ri">
+  <div class="card">
+    <h2>1 · What is a Recurrence Interval?</h2>
+    <p>We need to estimate the frequency (or probability) of extreme events — floods and droughts — so engineers and planners can make decisions about what to build and where. The <strong>"100-year flood"</strong> doesn't mean a flood arrives on a 100-year schedule. It means there is a <strong>1% chance</strong> of a flood of that magnitude or greater occurring in any given year.</p>
+    <div class="concept-box">
+      <strong>Key relationship:</strong> The <em>average recurrence interval</em> T<sub>r</sub> is the inverse of the probability of exceedance P<sub>ex</sub>:<br><br>
+      <code>T<sub>r</sub> = 1 / P<sub>ex</sub></code> &nbsp;&nbsp;and conversely&nbsp;&nbsp; <code>P<sub>ex</sub> = 1 / T<sub>r</sub></code>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>2 · Interactive Calculator: T<sub>r</sub> ↔ P<sub>ex</sub></h2>
+    <p>Drag the slider to explore the relationship between recurrence interval and annual exceedance probability.</p>
+    <div class="controls" style="justify-content:center;">
+      <div class="control-group">
+        <label>Recurrence Interval (years)</label>
+        <input type="range" id="riSlider" min="1.01" max="500" step="0.5" value="100" oninput="updateRI()">
+      </div>
+    </div>
+    <div class="result-row">
+      <div class="result-display">
+        <div class="label">Recurrence Interval</div>
+        <span id="riVal">100</span> years
+      </div>
+      <div class="result-display">
+        <div class="label">Exceedance Probability</div>
+        <span id="pexVal">1.00</span>%
+      </div>
+    </div>
+    <canvas id="riBarCanvas" height="80"></canvas>
+  </div>
+
+  <div class="card">
+    <h2>3 · Risk Over a Design Life</h2>
+    <p>What is the probability of experiencing <em>at least one</em> event of a given magnitude over a design period of <em>n</em> years?</p>
+    <div class="concept-box">
+      <code>P(at least 1 in n years) = 1 − (1 − P<sub>ex</sub>)<sup>n</sup></code>
+    </div>
+    <div class="controls">
+      <div class="control-group">
+        <label>Recurrence Interval (yr)</label>
+        <input type="number" id="riskTr" value="100" min="1" step="1" oninput="updateRisk()">
+      </div>
+      <div class="control-group">
+        <label>Design Life (yr)</label>
+        <input type="number" id="riskN" value="30" min="1" step="1" oninput="updateRisk()">
+      </div>
+    </div>
+    <div class="result-display">
+      <div class="label">Probability of ≥1 event during the design life</div>
+      <span id="riskVal" style="color:var(--flood);">26.0</span>%
+    </div>
+    <canvas id="riskCanvas" height="200"></canvas>
+    <p style="font-size:0.88rem; color:var(--text-muted); margin-top:0.5rem;">Even a "rare" 100-year event has a ~26% chance of occurring at least once in a 30-year mortgage period.</p>
+  </div>
+</div>
+
+<!-- =============== TAB 2: FLOOD FREQUENCY ANALYSIS =============== -->
+<div class="tab-content" id="tab-ffa">
+  <div class="card">
+    <h2>Flood Frequency Analysis — Step by Step</h2>
+    <p>Flood frequency analysis estimates the magnitude of floods associated with specific recurrence intervals.</p>
+    <div class="steps" id="ffaSteps">
+      <div class="step active">1. Get Data</div>
+      <div class="step">2. Rank</div>
+      <div class="step">3. Plotting Positions</div>
+      <div class="step">4. Plot &amp; Interpret</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Step 1 · Annual Peak Flow Data</h2>
+    <div class="controls">
+      <div class="control-group">
+        <label>Sample Dataset</label>
+        <select id="ffaDataset" onchange="loadFFAData()">
+          <option value="oconee">Oconee River at Dublin, GA</option>
+          <option value="middle_oconee">Middle Oconee near Athens, GA</option>
+          <option value="custom">Enter Custom Data</option>
+        </select>
+      </div>
+      <button class="btn btn-primary" onclick="startFFA()">Load &amp; Analyze</button>
+    </div>
+    <textarea id="ffaCustom" rows="6" style="width:100%; font-family:var(--mono); font-size:0.85rem; padding:0.75rem; border:1.5px solid var(--border); border-radius:5px; display:none; margin-top:0.5rem;" placeholder="Enter annual peak flows, one per line (cfs)"></textarea>
+  </div>
+
+  <div id="ffaResults" style="display:none;">
+    <div class="two-col">
+      <div class="card">
+        <h2>Step 2–3 · Ranked Data &amp; Plotting Positions</h2>
+        <p>Ranked largest (m=1) to smallest. Weibull plotting position:</p>
+        <div class="concept-box">
+          <code>P<sub>ex</sub> = m / (n + 1)</code> &nbsp;&nbsp;and&nbsp;&nbsp; <code>T<sub>r</sub> = (n + 1) / m</code><br><br>
+          where <strong>m</strong> = rank of the observation (1 = largest, 2 = second largest, …) and <strong>n</strong> = total number of years of record.
+        </div>
+        <div class="data-table-wrap">
+          <table class="data-table" id="ffaTable">
+            <thead><tr><th>Rank</th><th>Year</th><th>Peak Q (cfs)</th><th>P<sub>ex</sub></th><th>T<sub>r</sub> (yr)</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Step 4 · Flood Frequency Curve</h2>
+        <p>Tap or hover over points to see values.</p>
+        <canvas id="ffaCanvas" class="interactive" height="400"></canvas>
+        <div id="ffaTooltip" style="font-family:var(--mono); font-size:0.82rem; color:var(--text-muted); margin-top:0.5rem; min-height:1.2em;"></div>
+        <div id="ffaEquation" class="concept-box" style="display:none; margin-top:1rem;"></div>
+        <h3>Read the Curve</h3>
+        <div class="controls">
+          <div class="control-group">
+            <label>Enter T<sub>r</sub> (years)</label>
+            <input type="number" id="ffaReadTr" value="100" min="1" step="1">
+          </div>
+          <button class="btn btn-primary btn-small" onclick="readFFACurve()">Estimate Q</button>
+          <div id="ffaReadResult" style="font-family:var(--mono); font-size:0.95rem; font-weight:600; color:var(--flood);"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- =============== TAB 3: FLOW DURATION CURVES =============== -->
+<div class="tab-content" id="tab-fdc">
+  <div class="card">
+    <h2>Flow Duration Curves</h2>
+    <p>A flow duration curve (FDC) shows the percentage of time a given flow is equaled or exceeded — the full range of flow variability at a site.</p>
+    <div class="concept-box">
+      <strong>How to read it:</strong> Y-axis = discharge; X-axis = exceedance probability (0–100%). A steep FDC = "flashy" stream. A flat FDC = sustained baseflow or regulation.
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Interactive FDC Builder</h2>
+    <div class="controls">
+      <div class="control-group">
+        <label>Catchment Type</label>
+        <select id="fdcType" onchange="buildFDC()">
+          <option value="flashy">Flashy (Urban / Impervious)</option>
+          <option value="natural" selected>Natural (Mixed land use)</option>
+          <option value="baseflow">Baseflow-dominated (Karst/Springs)</option>
+          <option value="regulated">Regulated (Reservoir)</option>
+        </select>
+      </div>
+      <div class="control-group">
+        <label>Years of Record</label>
+        <select id="fdcYears" onchange="buildFDC()">
+          <option value="5">5</option><option value="10" selected>10</option><option value="30">30</option>
+        </select>
+      </div>
+      <div class="control-group">
+        <label>Y-axis Scale</label>
+        <select id="fdcScale" onchange="drawFDCChart()">
+          <option value="log" selected>Logarithmic</option><option value="linear">Linear</option>
+        </select>
+      </div>
+    </div>
+    <canvas id="fdcCanvas" height="380"></canvas>
+    <h3>Read the FDC</h3>
+    <div class="controls">
+      <div class="control-group">
+        <label>Exceedance Probability (%)</label>
+        <input type="number" id="fdcReadPex" value="50" min="0" max="100" step="1">
+      </div>
+      <button class="btn btn-primary btn-small" onclick="readFDC()">Get Flow</button>
+      <div id="fdcReadResult" style="font-family:var(--mono); font-size:0.95rem; font-weight:600; color:var(--water-dark);"></div>
+    </div>
+    <div class="concept-box" style="margin-top:1rem;">
+      <strong>Key percentiles:</strong> Q<sub>10</sub> (10% exceedance) = high flows · Q<sub>50</sub> = median · Q<sub>90</sub> = low flows (water quality permitting) · Q<sub>95</sub> = drought indicator
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Compare Catchment Types</h2>
+    <canvas id="fdcCompareCanvas" height="380"></canvas>
+  </div>
+</div>
+
+<!-- =============== TAB 4: STATIONARITY =============== -->
+<div class="tab-content" id="tab-stationarity">
+  <div class="card">
+    <h2>The Stationarity Assumption</h2>
+    <p>Flood frequency analysis assumes the statistical properties of the flow record are <strong>stationary</strong> — that the past is a reliable guide to the future. But land use change, urbanization, reservoir construction, and climate change can violate this assumption.</p>
+    <div class="warning-box">
+      <strong>Key question:</strong> If we split a long record into an early and a late period, do we get <em>statistically distinguishable</em> flood frequency curves — differences larger than sampling variability alone would produce? If so, stationarity is suspect, and our design estimates may be unreliable.
+    </div>
+    <div class="concept-box">
+      <strong>Why this matters:</strong> Even under <em>perfect</em> stationarity, splitting a record will produce different-looking curves due to sampling variability. Short sub-records have wide confidence intervals. The real test is whether the observed difference exceeds what chance alone can explain. The gray <strong>bootstrap confidence bands</strong> below show the range of curves you'd expect from sampling variability under stationarity.
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Split-Record Analysis with Bootstrap Confidence Bands</h2>
+    <div class="controls">
+      <div class="control-group">
+        <label>Record Length (years)</label>
+        <input type="number" id="statN" value="80" min="20" max="200" step="5">
+      </div>
+      <div class="control-group">
+        <label>Mean Peak Flow (cfs)</label>
+        <input type="number" id="statMean" value="5000" min="100" step="500">
+      </div>
+      <div class="control-group">
+        <label>Trend (%/decade)</label>
+        <select id="statTrend">
+          <option value="0">None (stationary)</option>
+          <option value="5">+5% per decade (mild)</option>
+          <option value="15" selected>+15% per decade (urbanization)</option>
+          <option value="30">+30% per decade (severe)</option>
+          <option value="-10">−10% per decade (regulation)</option>
+        </select>
+      </div>
+      <button class="btn btn-primary" onclick="generateStationarityData()">Generate Record</button>
+    </div>
+  </div>
+
+  <div id="statResults" style="display:none;">
+    <div class="card">
+      <h2>Annual Peak Flow Time Series</h2>
+      <div class="controls">
+        <div class="control-group">
+          <label>Split Year</label>
+          <input type="range" id="statSplit" min="5" max="75" value="40" oninput="updateSplit()">
+          <span id="statSplitLabel" style="font-family:var(--mono); font-size:0.85rem;">Year 40</span>
+        </div>
+      </div>
+      <canvas id="statTSCanvas" height="250"></canvas>
+    </div>
+    <div class="two-col">
+      <div class="card">
+        <h2>Flood Frequency: Early vs. Late</h2>
+        <p style="font-size:0.85rem; color:var(--text-muted); margin-bottom:0.5rem;">Gray bands = 90% bootstrap confidence intervals (what sampling variability alone produces under stationarity).</p>
+        <canvas id="statFFACanvas" height="380"></canvas>
+        <div id="statCompare" style="font-family:var(--mono); font-size:0.85rem; margin-top:0.75rem;"></div>
+      </div>
+      <div class="card">
+        <h2>Interpretation</h2>
+        <div id="statInsight"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- =============== TAB 5: CHECK UNDERSTANDING =============== -->
+<div class="tab-content" id="tab-quiz">
+  <div class="card">
+    <h2>Check Your Understanding</h2>
+    <p>Use the flood frequency curve below and your knowledge of recurrence intervals to answer the questions. <strong>Calculate your answers</strong> — don't just guess. Enter numerical values.</p>
+  </div>
+
+  <div class="card">
+    <h2>Flood Frequency Curve — Reference</h2>
+    <p style="font-size:0.9rem; color:var(--text-muted); margin-bottom:0.5rem;">This is a flood frequency curve for a river in Georgia. Use it to answer questions 1–2. Tap or hover over points for values.</p>
+    <canvas id="quizFFACanvas" class="interactive" height="400"></canvas>
+    <div id="quizFFATooltip" style="font-family:var(--mono); font-size:0.82rem; color:var(--text-muted); margin-top:0.5rem; min-height:1.2em;"></div>
+  </div>
+
+  <div class="card" id="quizQuestionsCard">
+    <h2>Questions</h2>
+
+    <div class="quiz-q" id="qq1">
+      <div class="q-label">Question 1 · Reading the curve</div>
+      <p class="q-text">What is the approximate 10-year peak flow for this river? (Read from the curve above.)</p>
+      <div class="answer-row">
+        <input class="q-input" type="number" id="qq1-ans" placeholder="Your answer">
+        <span class="q-unit">cfs</span>
+        <button class="btn btn-primary btn-small" onclick="checkCalcQ('qq1')">Check</button>
+      </div>
+      <div class="q-feedback" id="qq1-fb"></div>
+    </div>
+
+    <div class="quiz-q" id="qq2">
+      <div class="q-label">Question 2 · Reading the curve</div>
+      <p class="q-text">What is the approximate 100-year peak flow for this river?</p>
+      <div class="answer-row">
+        <input class="q-input" type="number" id="qq2-ans" placeholder="Your answer">
+        <span class="q-unit">cfs</span>
+        <button class="btn btn-primary btn-small" onclick="checkCalcQ('qq2')">Check</button>
+      </div>
+      <div class="q-feedback" id="qq2-fb"></div>
+    </div>
+
+    <div class="quiz-q" id="qq3">
+      <div class="q-label">Question 3 · T<sub>r</sub> → P<sub>ex</sub></div>
+      <p class="q-text">If a peak flood flow on this river has a recurrence interval of 50 years, what is the probability that this flow will be equaled or exceeded in any given year?</p>
+      <div class="answer-row">
+        <input class="q-input" type="number" id="qq3-ans" step="any" placeholder="Your answer">
+        <span class="q-unit">%</span>
+        <button class="btn btn-primary btn-small" onclick="checkCalcQ('qq3')">Check</button>
+      </div>
+      <div class="q-feedback" id="qq3-fb"></div>
+    </div>
+
+    <div class="quiz-q" id="qq4">
+      <div class="q-label">Question 4 · P<sub>ex</sub> → T<sub>r</sub></div>
+      <p class="q-text">If a peak flow has a probability of exceedance of 1%, what is the average recurrence interval?</p>
+      <div class="answer-row">
+        <input class="q-input" type="number" id="qq4-ans" step="any" placeholder="Your answer">
+        <span class="q-unit">years</span>
+        <button class="btn btn-primary btn-small" onclick="checkCalcQ('qq4')">Check</button>
+      </div>
+      <div class="q-feedback" id="qq4-fb"></div>
+    </div>
+
+    <div class="quiz-q" id="qq5">
+      <div class="q-label">Question 5 · P<sub>ex</sub> → T<sub>r</sub></div>
+      <p class="q-text">If a peak flow has a probability of exceedance of 5%, what is the average recurrence interval?</p>
+      <div class="answer-row">
+        <input class="q-input" type="number" id="qq5-ans" step="any" placeholder="Your answer">
+        <span class="q-unit">years</span>
+        <button class="btn btn-primary btn-small" onclick="checkCalcQ('qq5')">Check</button>
+      </div>
+      <div class="q-feedback" id="qq5-fb"></div>
+    </div>
+
+    <div class="quiz-q" id="qq6">
+      <div class="q-label">Question 6 · Risk calculation</div>
+      <p class="q-text">What is the probability of experiencing at least one 50-year flood during a 50-year period? Use P = 1 − (1 − P<sub>ex</sub>)<sup>n</sup>. Round to the nearest whole number.</p>
+      <div class="answer-row">
+        <input class="q-input" type="number" id="qq6-ans" step="any" placeholder="Your answer">
+        <span class="q-unit">%</span>
+        <button class="btn btn-primary btn-small" onclick="checkCalcQ('qq6')">Check</button>
+      </div>
+      <div class="q-feedback" id="qq6-fb"></div>
+    </div>
+
+    <div class="quiz-q" id="qq7">
+      <div class="q-label">Question 7 · Risk calculation</div>
+      <p class="q-text">A subdivision is being built in the 100-year floodplain. If a house lasts 30 years, what is the probability it will experience at least one 100-year flood? Round to the nearest whole number.</p>
+      <div class="answer-row">
+        <input class="q-input" type="number" id="qq7-ans" step="any" placeholder="Your answer">
+        <span class="q-unit">%</span>
+        <button class="btn btn-primary btn-small" onclick="checkCalcQ('qq7')">Check</button>
+      </div>
+      <div class="q-feedback" id="qq7-fb"></div>
+    </div>
+
+    <div class="quiz-q" id="qq8">
+      <div class="q-label">Question 8 · Weibull plotting position</div>
+      <p class="q-text">A gage has 40 years of annual peak flow data. The 3rd-largest peak flow on record is 58,200 cfs. Using the Weibull formula, what is the recurrence interval of this event? Round to one decimal place.</p>
+      <div class="answer-row">
+        <input class="q-input" type="number" id="qq8-ans" step="any" placeholder="Your answer">
+        <span class="q-unit">years</span>
+        <button class="btn btn-primary btn-small" onclick="checkCalcQ('qq8')">Check</button>
+      </div>
+      <div class="q-feedback" id="qq8-fb"></div>
+    </div>
+
+    <div class="quiz-q" id="qq9">
+      <div class="q-label">Question 9 · Conceptual</div>
+      <p class="q-text">A flow duration curve for a stream shows that the Q<sub>90</sub> is 0.5 cfs and the Q<sub>10</sub> is 850 cfs. Is this stream more likely flashy (urban) or baseflow-dominated (karst)?</p>
+      <div class="answer-row">
+        <select class="q-input" id="qq9-ans" style="width:200px;">
+          <option value="">— Select —</option>
+          <option value="flashy">Flashy (urban)</option>
+          <option value="baseflow">Baseflow-dominated (karst)</option>
+        </select>
+        <button class="btn btn-primary btn-small" onclick="checkCalcQ('qq9')">Check</button>
+      </div>
+      <div class="q-feedback" id="qq9-fb"></div>
+    </div>
+
+    <div class="quiz-q" id="qq10">
+      <div class="q-label">Question 10 · Stationarity</div>
+      <p class="q-text">A city expanded significantly in the 1990s, paving large areas. Would you expect the flood frequency curve for the post-1990 period to plot <em>above</em> or <em>below</em> the pre-1990 curve?</p>
+      <div class="answer-row">
+        <select class="q-input" id="qq10-ans" style="width:200px;">
+          <option value="">— Select —</option>
+          <option value="above">Above (higher flows)</option>
+          <option value="below">Below (lower flows)</option>
+        </select>
+        <button class="btn btn-primary btn-small" onclick="checkCalcQ('qq10')">Check</button>
+      </div>
+      <div class="q-feedback" id="qq10-fb"></div>
+    </div>
+
+    <div style="margin-top:1.5rem; text-align:center;">
+      <button class="btn btn-primary" onclick="scoreQuiz()" style="font-size:1rem; padding:0.75rem 2rem;">Score All</button>
+    </div>
+    <div class="quiz-score" id="quizScore" style="display:none;"></div>
+  </div>
+</div>
+
+</div>
+
+<div class="footer">
+  Evaristo Critical Zone Hydrology Lab · University of Georgia · Warnell School of Forestry &amp; Natural Resources
+</div>
+
+<script>
+// ==================== TABS ====================
+function showTab(id) {
+  document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.tab-nav button').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + id).classList.add('active');
+  const ids = ['ri','ffa','fdc','stationarity','quiz'];
+  document.querySelectorAll('.tab-nav button')[ids.indexOf(id)].classList.add('active');
+  if (id === 'fdc' && !window._fdcInit) { buildFDC(); buildFDCCompare(); window._fdcInit = true; }
+  if (id === 'quiz' && !window._quizInit) { initQuiz(); window._quizInit = true; }
+}
+
+// ==================== UTILITIES ====================
+function niceStep(max, ticks) {
+  const r = max / ticks, m = Math.pow(10, Math.floor(Math.log10(r))), res = r / m;
+  return (res <= 1.5 ? 1 : res <= 3.5 ? 2 : res <= 7.5 ? 5 : 10) * m;
+}
+function getDpr(c) { const d = window.devicePixelRatio || 1; if(!c.dataset.origH) c.dataset.origH = c.getAttribute('height'); const h = parseInt(c.dataset.origH); c.style.height = h + 'px'; c.width = c.offsetWidth * d; c.height = h * d; const ctx = c.getContext('2d'); ctx.scale(d, d); return { ctx, w: c.offsetWidth, h }; }
+
+// ==================== TAB 1 ====================
+function updateRI() {
+  const tr = parseFloat(document.getElementById('riSlider').value);
+  const pex = (1/tr)*100;
+  document.getElementById('riVal').textContent = tr<10?tr.toFixed(1):Math.round(tr);
+  document.getElementById('pexVal').textContent = pex<0.1?pex.toFixed(3):pex<1?pex.toFixed(2):pex.toFixed(1);
+  drawRIBar(pex); updateRisk();
+}
+
+function drawRIBar(pex) {
+  const c = document.getElementById('riBarCanvas');
+  const {ctx,w,h} = getDpr(c);
+  ctx.clearRect(0,0,w,h);
+  const bY=25,bH=30;
+  ctx.fillStyle='#e8e4de'; ctx.fillRect(40,bY,w-80,bH);
+  const fw=Math.max(2,(pex/100)*(w-80));
+  ctx.fillStyle='#1565c0'; ctx.fillRect(40,bY,fw,bH);
+  ctx.font='12px IBM Plex Mono'; ctx.fillStyle='#6b6560';
+  ctx.textAlign='left'; ctx.fillText('0%',40,bY-6);
+  ctx.textAlign='right'; ctx.fillText('100%',w-40,bY-6);
+  ctx.textAlign='center'; ctx.fillStyle='#1565c0';
+  ctx.fillText(`P_ex = ${pex<1?pex.toFixed(2):pex.toFixed(1)}%`,40+fw/2,bY+bH+18);
+}
+
+function updateRisk() {
+  const tr=parseFloat(document.getElementById('riskTr').value)||100;
+  const n=parseInt(document.getElementById('riskN').value)||30;
+  const pex=1/tr, risk=(1-Math.pow(1-pex,n))*100;
+  document.getElementById('riskVal').textContent = risk<0.01?risk.toFixed(4):risk<1?risk.toFixed(2):risk.toFixed(1);
+  drawRiskChart(tr,n);
+}
+
+function drawRiskChart(tr,nMax) {
+  const c=document.getElementById('riskCanvas');
+  const {ctx,w,h}=getDpr(c);
+  ctx.clearRect(0,0,w,h);
+  const pad={l:60,r:20,t:15,b:40}, pw=w-pad.l-pad.r, ph=h-pad.t-pad.b;
+  const pex=1/tr, maxYears=Math.max(nMax*1.2,50);
+  ctx.strokeStyle='#d6d0c8'; ctx.lineWidth=1;
+  ctx.beginPath(); ctx.moveTo(pad.l,pad.t); ctx.lineTo(pad.l,h-pad.b); ctx.lineTo(w-pad.r,h-pad.b); ctx.stroke();
+  ctx.font='11px IBM Plex Mono'; ctx.fillStyle='#6b6560'; ctx.textAlign='right';
+  for(let p=0;p<=100;p+=25){const y=pad.t+ph*(1-p/100);ctx.fillText(p+'%',pad.l-8,y+4);if(p>0){ctx.strokeStyle='#eee';ctx.beginPath();ctx.moveTo(pad.l,y);ctx.lineTo(w-pad.r,y);ctx.stroke();}}
+  ctx.textAlign='center'; ctx.fillStyle='#6b6560';
+  const xStep=maxYears<=50?10:maxYears<=100?20:50;
+  for(let yr=0;yr<=maxYears;yr+=xStep){ctx.fillText(yr,pad.l+(yr/maxYears)*pw,h-pad.b+18);}
+  ctx.fillText('Years',pad.l+pw/2,h-5);
+  ctx.strokeStyle='#d32f2f'; ctx.lineWidth=2.5; ctx.beginPath();
+  for(let yr=0;yr<=maxYears;yr++){const r=1-Math.pow(1-pex,yr);const x=pad.l+(yr/maxYears)*pw;const y=pad.t+ph*(1-r);yr===0?ctx.moveTo(x,y):ctx.lineTo(x,y);}
+  ctx.stroke();
+  const riskN=1-Math.pow(1-pex,nMax), dx=pad.l+(nMax/maxYears)*pw, dy=pad.t+ph*(1-riskN);
+  ctx.setLineDash([4,4]); ctx.strokeStyle='#999'; ctx.lineWidth=1;
+  ctx.beginPath(); ctx.moveTo(dx,h-pad.b); ctx.lineTo(dx,dy); ctx.lineTo(pad.l,dy); ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillStyle='#d32f2f'; ctx.beginPath(); ctx.arc(dx,dy,5,0,Math.PI*2); ctx.fill();
+  ctx.font='bold 11px IBM Plex Mono'; ctx.textAlign='left';
+  ctx.fillText(`${(riskN*100).toFixed(1)}% at ${nMax} yr`,dx+10,dy-6);
+}
+
+// ==================== TAB 2: FFA ====================
+const sampleData = {
+  oconee: { name:'Oconee River at Dublin, GA (USGS 02223500)', data:[
+    {y:1930,q:18200},{y:1931,q:12400},{y:1932,q:22800},{y:1933,q:15600},{y:1934,q:9800},{y:1935,q:11200},{y:1936,q:46300},{y:1937,q:25100},{y:1938,q:19700},{y:1939,q:28400},{y:1940,q:16800},{y:1941,q:8600},{y:1942,q:20500},{y:1943,q:35200},{y:1944,q:42100},{y:1945,q:14300},{y:1946,q:24600},{y:1947,q:38900},{y:1948,q:55700},{y:1949,q:31200},{y:1950,q:25400},{y:1951,q:13700},{y:1952,q:17800},{y:1953,q:48200},{y:1954,q:22100},{y:1955,q:16200},{y:1956,q:19400},{y:1957,q:12800},{y:1958,q:31500},{y:1959,q:14600},{y:1960,q:25800},{y:1961,q:45600},{y:1962,q:28700},{y:1963,q:20200},{y:1964,q:60400},{y:1965,q:35800},{y:1966,q:52300},{y:1967,q:27600},{y:1968,q:18900},{y:1969,q:29300},{y:1970,q:22400},{y:1971,q:56100},{y:1972,q:41800},{y:1973,q:38400},{y:1974,q:26100},{y:1975,q:32500},{y:1976,q:13100},{y:1977,q:19800},{y:1978,q:35400},{y:1979,q:48700},{y:1980,q:24800},{y:1981,q:15400},{y:1982,q:27900},{y:1983,q:44500},{y:1984,q:36200},{y:1985,q:21300},{y:1986,q:39100},{y:1987,q:28200},{y:1988,q:16700},{y:1989,q:33800},{y:1990,q:42600},{y:1991,q:25700},{y:1992,q:18500},{y:1993,q:51200},{y:1994,q:37400},{y:1995,q:69800},{y:1996,q:31900},{y:1997,q:43200},{y:1998,q:58400},{y:1999,q:23600},{y:2000,q:14200},{y:2001,q:19100},{y:2002,q:26500},{y:2003,q:41200},{y:2004,q:55300},{y:2005,q:95800},{y:2006,q:33400},{y:2007,q:15800},{y:2008,q:28100},{y:2009,q:47600}
+  ]},
+  middle_oconee: { name:'Middle Oconee near Athens, GA (USGS 02217500)', data:[
+    {y:1960,q:4200},{y:1961,q:6100},{y:1962,q:3800},{y:1963,q:7500},{y:1964,q:5600},{y:1965,q:4800},{y:1966,q:8200},{y:1967,q:3400},{y:1968,q:2900},{y:1969,q:5100},{y:1970,q:6800},{y:1971,q:7200},{y:1972,q:4500},{y:1973,q:8900},{y:1974,q:3600},{y:1975,q:5400},{y:1976,q:2200},{y:1977,q:3100},{y:1978,q:6400},{y:1979,q:7800},{y:1980,q:4100},{y:1981,q:2800},{y:1982,q:5500},{y:1983,q:9200},{y:1984,q:6700},{y:1985,q:3900},{y:1986,q:7100},{y:1987,q:4400},{y:1988,q:2500},{y:1989,q:5800},{y:1990,q:8500},{y:1991,q:4700},{y:1992,q:3300},{y:1993,q:9800},{y:1994,q:6300},{y:1995,q:11200},{y:1996,q:5200},{y:1997,q:7600},{y:1998,q:10500},{y:1999,q:3700},{y:2000,q:2600},{y:2001,q:3200},{y:2002,q:4900},{y:2003,q:7400},{y:2004,q:9600},{y:2005,q:13500},{y:2006,q:5700},{y:2007,q:2100},{y:2008,q:4300},{y:2009,q:8100},{y:2010,q:6200},{y:2011,q:3500},{y:2012,q:5000},{y:2013,q:7900},{y:2014,q:4600},{y:2015,q:8800},{y:2016,q:6500},{y:2017,q:3800},{y:2018,q:10200},{y:2019,q:5300},{y:2020,q:7300},{y:2021,q:4000},{y:2022,q:9400},{y:2023,q:6100},{y:2024,q:8400}
+  ]}
+};
+
+let ffaRanked=[];
+
+function loadFFAData(){document.getElementById('ffaCustom').style.display=document.getElementById('ffaDataset').value==='custom'?'block':'none';}
+
+function startFFA(){
+  const sel=document.getElementById('ffaDataset').value;
+  let data;
+  if(sel==='custom'){const lines=document.getElementById('ffaCustom').value.trim().split('\n');data=lines.map((l,i)=>({y:2000+i,q:parseFloat(l.trim())})).filter(d=>!isNaN(d.q));if(data.length<3){alert('Enter at least 3 values.');return;}}
+  else data=sampleData[sel].data;
+  const n=data.length;
+  const sorted=[...data].sort((a,b)=>b.q-a.q);
+  ffaRanked=sorted.map((d,i)=>({rank:i+1,year:d.y,q:d.q,pex:(i+1)/(n+1),tr:(n+1)/(i+1)}));
+  const tbody=document.querySelector('#ffaTable tbody'); tbody.innerHTML='';
+  ffaRanked.forEach(d=>{const tr=document.createElement('tr');tr.innerHTML=`<td>${d.rank}</td><td>${d.year}</td><td>${d.q.toLocaleString()}</td><td>${d.pex.toFixed(4)}</td><td>${d.tr.toFixed(1)}</td>`;tbody.appendChild(tr);});
+  document.getElementById('ffaResults').style.display='block';
+  document.querySelectorAll('#ffaSteps .step').forEach((s,i)=>{s.className='step'+(i<4?' done':' active');});
+  drawFFAChart();
+}
+
+function drawFFAChartOnCanvas(canvas, ranked, tooltipEl) {
+  const {ctx,w,h}=getDpr(canvas);
+  ctx.clearRect(0,0,w,h);
+  if(!ranked.length) return;
+  const pad={l:70,r:30,t:20,b:50}, pw=w-pad.l-pad.r, ph=h-pad.t-pad.b;
+  const maxTr=Math.max(ranked[0].tr*1.5,200), logMin=0, logMax=Math.log10(maxTr);
+  const qMax=ranked[0].q*1.15;
+  function xPos(tr){return pad.l+((Math.log10(Math.max(tr,1.01))-logMin)/(logMax-logMin))*pw;}
+  function yPos(q){return pad.t+ph*(1-q/qMax);}
+
+  // Grid
+  ctx.strokeStyle='#eee'; ctx.lineWidth=1;
+  [1,2,5,10,25,50,100,200,500].filter(v=>v<=maxTr).forEach(tr=>{const x=xPos(tr);ctx.beginPath();ctx.moveTo(x,pad.t);ctx.lineTo(x,h-pad.b);ctx.stroke();});
+  ctx.strokeStyle='#999'; ctx.beginPath(); ctx.moveTo(pad.l,pad.t); ctx.lineTo(pad.l,h-pad.b); ctx.lineTo(w-pad.r,h-pad.b); ctx.stroke();
+  ctx.font='11px IBM Plex Mono'; ctx.fillStyle='#6b6560'; ctx.textAlign='center';
+  [1,2,5,10,25,50,100,200,500].filter(v=>v<=maxTr).forEach(tr=>ctx.fillText(tr,xPos(tr),h-pad.b+18));
+  ctx.fillText('Recurrence Interval (years)',pad.l+pw/2,h-5);
+  ctx.textAlign='right';
+  const qStep=niceStep(qMax,6);
+  for(let q=0;q<=qMax;q+=qStep){ctx.fillText(q.toLocaleString(),pad.l-8,yPos(q)+4);ctx.strokeStyle='#f0f0f0';ctx.beginPath();ctx.moveTo(pad.l,yPos(q));ctx.lineTo(w-pad.r,yPos(q));ctx.stroke();}
+  ctx.save(); ctx.translate(15,pad.t+ph/2); ctx.rotate(-Math.PI/2); ctx.textAlign='center'; ctx.fillText('Peak Flow (cfs)',0,0); ctx.restore();
+
+  // Points
+  const ptR=('ontouchstart' in window)?6.5:4.5;
+  ranked.forEach(d=>{const x=xPos(d.tr),y=yPos(d.q);ctx.fillStyle='#1565c0';ctx.beginPath();ctx.arc(x,y,ptR,0,Math.PI*2);ctx.fill();ctx.strokeStyle='white';ctx.lineWidth=1.5;ctx.stroke();});
+
+  // Regression
+  let sX=0,sY=0,sXY=0,sX2=0,n=ranked.length;
+  ranked.forEach(d=>{const x=Math.log10(d.tr);sX+=x;sY+=d.q;sXY+=x*d.q;sX2+=x*x;});
+  const b=(n*sXY-sX*sY)/(n*sX2-sX*sX), a=(sY-b*sX)/n;
+  ctx.strokeStyle='#d32f2f'; ctx.lineWidth=2; ctx.setLineDash([6,4]); ctx.beginPath();
+  for(let lt=0;lt<=logMax;lt+=0.02){ctx.lineTo(pad.l+(lt/logMax)*pw,yPos(a+b*lt));}
+  ctx.stroke(); ctx.setLineDash([]);
+
+  // Mouse & touch interaction
+  if(tooltipEl){
+    function handlePointer(ex,ey){
+      const rect=canvas.getBoundingClientRect(), mx=ex-rect.left, my=ey-rect.top;
+      let cl=null,md=Infinity;
+      ranked.forEach(d=>{const x=xPos(d.tr),y=yPos(d.q),dist=Math.sqrt((mx-x)**2+(my-y)**2);if(dist<md){md=dist;cl=d;}});
+      const hitRadius=('ontouchstart' in window)?40:20;
+      if(cl&&md<hitRadius){
+        tooltipEl.textContent=`Year ${cl.year} | Q = ${cl.q.toLocaleString()} cfs | Rank ${cl.rank} | Tr = ${cl.tr.toFixed(1)} yr | Pex = ${(cl.pex*100).toFixed(1)}%`;
+        tooltipEl.classList.add('tooltip-active');
+      } else {
+        tooltipEl.textContent=''; tooltipEl.classList.remove('tooltip-active');
+      }
+    }
+    canvas.onmousemove=function(e){handlePointer(e.clientX,e.clientY);};
+    canvas.addEventListener('touchstart',function(e){e.preventDefault();const t=e.touches[0];handlePointer(t.clientX,t.clientY);},{passive:false});
+    canvas.addEventListener('touchmove',function(e){e.preventDefault();const t=e.touches[0];handlePointer(t.clientX,t.clientY);},{passive:false});
+  }
+  return {a,b};
+}
+
+function drawFFAChart(){
+  window._ffaRegression=drawFFAChartOnCanvas(document.getElementById('ffaCanvas'),ffaRanked,document.getElementById('ffaTooltip'));
+  const eq=document.getElementById('ffaEquation');
+  if(window._ffaRegression){
+    const{a,b}=window._ffaRegression;
+    const sign=a>=0?'+':'−';
+    eq.innerHTML=`<strong>Fitted regression (log-linear):</strong><br><code style="font-size:1.05em;">Q = ${b.toFixed(1)} × log<sub>10</sub>(T<sub>r</sub>) ${sign} ${Math.abs(a).toFixed(1)}</code><br><br>` +
+      `For example: Q<sub>10</sub> = ${b.toFixed(1)} × log<sub>10</sub>(10) ${sign} ${Math.abs(a).toFixed(1)} = ${b.toFixed(1)} × 1 ${sign} ${Math.abs(a).toFixed(1)} = <strong>${Math.round(a+b*1).toLocaleString()} cfs</strong><br>` +
+      `Q<sub>100</sub> = ${b.toFixed(1)} × log<sub>10</sub>(100) ${sign} ${Math.abs(a).toFixed(1)} = ${b.toFixed(1)} × 2 ${sign} ${Math.abs(a).toFixed(1)} = <strong>${Math.round(a+b*2).toLocaleString()} cfs</strong>`;
+    eq.style.display='block';
+  }
+}
+
+function readFFACurve(){
+  if(!window._ffaRegression)return;
+  const tr=parseFloat(document.getElementById('ffaReadTr').value); if(!tr||tr<1)return;
+  const{a,b}=window._ffaRegression;
+  document.getElementById('ffaReadResult').textContent=`≈ ${Math.round(a+b*Math.log10(tr)).toLocaleString()} cfs (Tr = ${tr} yr)`;
+}
+
+// ==================== TAB 3: FDC ====================
+function generateDailyFlows(type,years){
+  const n=years*365, flows=[];let q;
+  const p={flashy:{base:10,storm:300,sp:0.08,decay:0.3,noise:0.4},natural:{base:50,storm:200,sp:0.06,decay:0.15,noise:0.25},baseflow:{base:120,storm:80,sp:0.04,decay:0.05,noise:0.1},regulated:{base:80,storm:40,sp:0.03,decay:0.08,noise:0.08}}[type];
+  q=p.base;
+  for(let i=0;i<n;i++){if(Math.random()<p.sp)q+=p.storm*(0.5+Math.random());q=q*(1-p.decay)+p.base*p.decay;q*=(1+(Math.random()-0.5)*p.noise);flows.push(Math.max(0.1,q));}
+  return flows;
+}
+function computeFDC(flows){const s=[...flows].sort((a,b)=>b-a);const n=s.length;return s.map((q,i)=>({pex:((i+1)/(n+1))*100,q}));}
+function buildFDC(){window._fdcData=computeFDC(generateDailyFlows(document.getElementById('fdcType').value,parseInt(document.getElementById('fdcYears').value)));drawFDCChart();}
+
+function drawFDCOnCanvas(c,datasets,height,scale){
+  const ctx2=c.getContext('2d');const dpr=window.devicePixelRatio||1;c.style.height=height+'px';c.width=c.offsetWidth*dpr;c.height=height*dpr;ctx2.scale(dpr,dpr);const w=c.offsetWidth,h=height;ctx2.clearRect(0,0,w,h);
+  const pad={l:70,r:30,t:20,b:50},pw=w-pad.l-pad.r,ph=h-pad.t-pad.b;
+  let allQ=[];datasets.forEach(ds=>ds.data.forEach(d=>allQ.push(d.q)));
+  const qMax=Math.max(...allQ)*1.05,qMin=Math.max(0.01,Math.min(...allQ)*0.8);
+  const useLog=scale==='log';
+  function yPos(q){if(useLog){return pad.t+ph*(1-(Math.log10(Math.max(q,qMin))-Math.log10(qMin))/(Math.log10(qMax)-Math.log10(qMin)));}return pad.t+ph*(1-q/qMax);}
+  function xPos(p){return pad.l+(p/100)*pw;}
+  ctx2.strokeStyle='#f0f0f0';ctx2.lineWidth=1;for(let p=0;p<=100;p+=10){const x=xPos(p);ctx2.beginPath();ctx2.moveTo(x,pad.t);ctx2.lineTo(x,h-pad.b);ctx2.stroke();}
+  ctx2.strokeStyle='#999';ctx2.beginPath();ctx2.moveTo(pad.l,pad.t);ctx2.lineTo(pad.l,h-pad.b);ctx2.lineTo(w-pad.r,h-pad.b);ctx2.stroke();
+  ctx2.font='11px IBM Plex Mono';ctx2.fillStyle='#6b6560';ctx2.textAlign='center';
+  for(let p=0;p<=100;p+=10)ctx2.fillText(p+'%',xPos(p),h-pad.b+18);
+  ctx2.fillText('Exceedance Probability',pad.l+pw/2,h-5);
+  ctx2.textAlign='right';
+  if(useLog){const lMax=Math.log10(qMax),lMin=Math.log10(qMin);for(let p=Math.floor(lMin);p<=Math.ceil(lMax);p++){const v=Math.pow(10,p);if(v>=qMin&&v<=qMax){ctx2.fillText(v.toLocaleString(),pad.l-8,yPos(v)+4);ctx2.strokeStyle='#eee';ctx2.beginPath();ctx2.moveTo(pad.l,yPos(v));ctx2.lineTo(w-pad.r,yPos(v));ctx2.stroke();}}}
+  else{const st=niceStep(qMax,6);for(let q=0;q<=qMax;q+=st){ctx2.fillText(q.toLocaleString(),pad.l-8,yPos(q)+4);}}
+  ctx2.save();ctx2.translate(15,pad.t+ph/2);ctx2.rotate(-Math.PI/2);ctx2.textAlign='center';ctx2.fillText('Discharge (cfs)',0,0);ctx2.restore();
+  const colors={flashy:'#d32f2f',natural:'#1565c0',baseflow:'#2e7d32',regulated:'#e65100'};
+  datasets.forEach(ds=>{ctx2.strokeStyle=ds.color||colors[ds.label]||'#1565c0';ctx2.lineWidth=2.5;ctx2.beginPath();const step=Math.max(1,Math.floor(ds.data.length/500));for(let i=0;i<ds.data.length;i+=step){const x=xPos(ds.data[i].pex),y=yPos(ds.data[i].q);i===0?ctx2.moveTo(x,y):ctx2.lineTo(x,y);}ctx2.stroke();});
+  if(datasets.length>1){const labels={flashy:'Flashy (Urban)',natural:'Natural',baseflow:'Baseflow (Karst)',regulated:'Regulated'};let ly=pad.t+10;datasets.forEach(ds=>{ctx2.fillStyle=ds.color||colors[ds.label];ctx2.fillRect(pad.l+10,ly,20,3);ctx2.font='11px IBM Plex Mono';ctx2.textAlign='left';ctx2.fillText(labels[ds.label]||ds.label,pad.l+36,ly+5);ly+=18;});}
+  ctx2.textAlign='center';ctx2.font='bold 10px IBM Plex Mono';ctx2.fillStyle='#1565c0';ctx2.fillText('← HIGH FLOWS',xPos(5),pad.t+12);ctx2.fillStyle='#e65100';ctx2.fillText('LOW FLOWS →',xPos(95),pad.t+12);
+}
+function drawFDCChart(){if(window._fdcData)drawFDCOnCanvas(document.getElementById('fdcCanvas'),[{data:window._fdcData,label:document.getElementById('fdcType').value}],380,document.getElementById('fdcScale').value);}
+function readFDC(){if(!window._fdcData)return;const t=parseFloat(document.getElementById('fdcReadPex').value);let cl=window._fdcData[0];window._fdcData.forEach(p=>{if(Math.abs(p.pex-t)<Math.abs(cl.pex-t))cl=p;});document.getElementById('fdcReadResult').textContent=`Q${t} ≈ ${cl.q.toFixed(1)} cfs (exceeded ${t}% of the time)`;}
+function buildFDCCompare(){const types=['flashy','natural','baseflow','regulated'];const ds=types.map(t=>({data:computeFDC(generateDailyFlows(t,10)),label:t,color:{flashy:'#d32f2f',natural:'#1565c0',baseflow:'#2e7d32',regulated:'#e65100'}[t]}));drawFDCOnCanvas(document.getElementById('fdcCompareCanvas'),ds,380,'log');}
+
+// ==================== TAB 4: STATIONARITY ====================
+let statData=[];
+
+function generateStationarityData(){
+  const n=parseInt(document.getElementById('statN').value);
+  const mean=parseFloat(document.getElementById('statMean').value);
+  const trendPct=parseFloat(document.getElementById('statTrend').value);
+  statData=[];
+  for(let i=0;i<n;i++){const tm=1+(trendPct/100)*(i/10);const q=mean*tm*(0.3+Math.random()*1.4)*(1+0.3*Math.random());statData.push({year:1940+i,q:Math.max(100,q)});}
+  document.getElementById('statResults').style.display='block';
+  const slider=document.getElementById('statSplit');
+  slider.min=5; slider.max=n-5; slider.value=Math.floor(n/2);
+  updateSplit();
+}
+
+function updateSplit(){
+  const idx=parseInt(document.getElementById('statSplit').value);
+  document.getElementById('statSplitLabel').textContent=`Year ${statData[idx].year}`;
+  drawStatTS(idx); drawStatFFA(idx);
+}
+
+function drawStatTS(splitIdx){
+  const c=document.getElementById('statTSCanvas');
+  const {ctx,w,h}=getDpr(c);
+  ctx.clearRect(0,0,w,h);
+  const pad={l:70,r:20,t:15,b:40},pw=w-pad.l-pad.r,ph=h-pad.t-pad.b;
+  const qMax=Math.max(...statData.map(d=>d.q))*1.1,n=statData.length;
+  function xPos(i){return pad.l+(i/(n-1))*pw;}
+  function yPos(q){return pad.t+ph*(1-q/qMax);}
+  ctx.fillStyle='rgba(21,101,192,0.08)';ctx.fillRect(pad.l,pad.t,xPos(splitIdx)-pad.l,ph);
+  ctx.fillStyle='rgba(211,47,47,0.08)';ctx.fillRect(xPos(splitIdx),pad.t,w-pad.r-xPos(splitIdx),ph);
+  ctx.strokeStyle='#333';ctx.lineWidth=2;ctx.setLineDash([5,3]);ctx.beginPath();ctx.moveTo(xPos(splitIdx),pad.t);ctx.lineTo(xPos(splitIdx),h-pad.b);ctx.stroke();ctx.setLineDash([]);
+  const barW=Math.max(2,pw/n-1);
+  statData.forEach((d,i)=>{ctx.fillStyle=i<splitIdx?'#1565c0':'#d32f2f';ctx.fillRect(xPos(i)-barW/2,yPos(d.q),barW,h-pad.b-yPos(d.q));});
+  ctx.strokeStyle='#999';ctx.beginPath();ctx.moveTo(pad.l,pad.t);ctx.lineTo(pad.l,h-pad.b);ctx.lineTo(w-pad.r,h-pad.b);ctx.stroke();
+  ctx.font='11px IBM Plex Mono';ctx.fillStyle='#6b6560';ctx.textAlign='center';
+  const ys=n<=40?5:n<=80?10:20;
+  statData.forEach((d,i)=>{if((d.year-1940)%ys===0)ctx.fillText(d.year,xPos(i),h-pad.b+16);});
+  ctx.textAlign='right';const st=niceStep(qMax,5);
+  for(let q=0;q<=qMax;q+=st)ctx.fillText(Math.round(q).toLocaleString(),pad.l-8,yPos(q)+4);
+  ctx.font='bold 12px IBM Plex Mono';ctx.textAlign='center';
+  ctx.fillStyle='#1565c0';ctx.fillText('EARLY',pad.l+(xPos(splitIdx)-pad.l)/2,pad.t+18);
+  ctx.fillStyle='#d32f2f';ctx.fillText('LATE',xPos(splitIdx)+(w-pad.r-xPos(splitIdx))/2,pad.t+18);
+}
+
+function drawStatFFA(splitIdx){
+  const early=statData.slice(0,splitIdx), late=statData.slice(splitIdx);
+  function rankData(arr){const s=[...arr].sort((a,b)=>b.q-a.q);const n=s.length;return s.map((d,i)=>({q:d.q,tr:(n+1)/(i+1)}));}
+  function regress(data){let sX=0,sY=0,sXY=0,sX2=0,n=data.length;data.forEach(d=>{const x=Math.log10(d.tr);sX+=x;sY+=d.q;sXY+=x*d.q;sX2+=x*x;});const b=(n*sXY-sX*sY)/(n*sX2-sX*sX);return{a:(sY-b*sX)/n,b};}
+
+  const earlyR=rankData(early), lateR=rankData(late);
+  const earlyReg=regress(earlyR), lateReg=regress(lateR);
+
+  // Bootstrap confidence bands from full record under stationarity null
+  const fullQs=statData.map(d=>d.q);
+  const nBoot=200, nE=early.length, nL=late.length;
+  const bootEarlyLines=[], bootLateLines=[];
+  for(let b=0;b<nBoot;b++){
+    // resample without replacement (split random permutation)
+    const perm=[...fullQs]; for(let i=perm.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[perm[i],perm[j]]=[perm[j],perm[i]];}
+    const bE=perm.slice(0,nE).sort((a,b2)=>b2-a).map((q,i)=>({q,tr:(nE+1)/(i+1)}));
+    const bL=perm.slice(nE,nE+nL).sort((a,b2)=>b2-a).map((q,i)=>({q,tr:(nL+1)/(i+1)}));
+    bootEarlyLines.push(regress(bE));
+    bootLateLines.push(regress(bL));
+  }
+
+  const c=document.getElementById('statFFACanvas');
+  const {ctx,w,h}=getDpr(c);
+  ctx.clearRect(0,0,w,h);
+  const pad={l:70,r:30,t:20,b:50},pw=w-pad.l-pad.r,ph=h-pad.t-pad.b;
+  const allQ=[...earlyR,...lateR].map(d=>d.q);
+  const qMax=Math.max(...allQ)*1.15;
+  const maxTr=Math.max(...[...earlyR,...lateR].map(d=>d.tr),10)*1.3;
+  const logMax=Math.log10(maxTr);
+  function xPos(tr){return pad.l+((Math.log10(Math.max(tr,1.01)))/logMax)*pw;}
+  function yPos(q){return pad.t+ph*(1-q/qMax);}
+
+  // Grid
+  ctx.strokeStyle='#f0f0f0';ctx.lineWidth=1;
+  [1,2,5,10,25,50,100].filter(v=>v<=maxTr).forEach(tr=>{ctx.beginPath();ctx.moveTo(xPos(tr),pad.t);ctx.lineTo(xPos(tr),h-pad.b);ctx.stroke();});
+  ctx.strokeStyle='#999';ctx.beginPath();ctx.moveTo(pad.l,pad.t);ctx.lineTo(pad.l,h-pad.b);ctx.lineTo(w-pad.r,h-pad.b);ctx.stroke();
+  ctx.font='11px IBM Plex Mono';ctx.fillStyle='#6b6560';ctx.textAlign='center';
+  [1,2,5,10,25,50,100].filter(v=>v<=maxTr).forEach(tr=>ctx.fillText(tr,xPos(tr),h-pad.b+18));
+  ctx.fillText('Recurrence Interval (years)',pad.l+pw/2,h-5);
+  ctx.textAlign='right';const qSt=niceStep(qMax,5);
+  for(let q=0;q<=qMax;q+=qSt)ctx.fillText(Math.round(q).toLocaleString(),pad.l-8,yPos(q)+4);
+
+  // Draw bootstrap bands
+  function drawBand(bootLines, color){
+    const steps=50;
+    const upper=[], lower=[];
+    for(let i=0;i<=steps;i++){
+      const lt=(i/steps)*logMax;
+      const vals=bootLines.map(r=>r.a+r.b*lt).sort((a,b)=>a-b);
+      lower.push({x:pad.l+(lt/logMax)*pw, y:yPos(vals[Math.floor(nBoot*0.05)])});
+      upper.push({x:pad.l+(lt/logMax)*pw, y:yPos(vals[Math.floor(nBoot*0.95)])});
+    }
+    ctx.fillStyle=color;
+    ctx.beginPath();
+    ctx.moveTo(upper[0].x,upper[0].y);
+    for(const p of upper) ctx.lineTo(p.x,p.y);
+    for(let i=lower.length-1;i>=0;i--) ctx.lineTo(lower[i].x,lower[i].y);
+    ctx.closePath(); ctx.fill();
+  }
+  drawBand(bootEarlyLines,'rgba(21,101,192,0.1)');
+  drawBand(bootLateLines,'rgba(211,47,47,0.1)');
+
+  // Points and regression lines
+  function plotSet(data,reg,color){
+    const sptR=('ontouchstart' in window)?5.5:3.5;
+    data.forEach(d=>{ctx.fillStyle=color;ctx.beginPath();ctx.arc(xPos(d.tr),yPos(d.q),sptR,0,Math.PI*2);ctx.fill();ctx.strokeStyle='white';ctx.lineWidth=1;ctx.stroke();});
+    ctx.strokeStyle=color;ctx.lineWidth=2;ctx.setLineDash([6,3]);ctx.beginPath();
+    for(let lt=0;lt<=logMax;lt+=0.02)ctx.lineTo(pad.l+(lt/logMax)*pw,yPos(reg.a+reg.b*lt));
+    ctx.stroke();ctx.setLineDash([]);
+  }
+  plotSet(earlyR,earlyReg,'#1565c0');
+  plotSet(lateR,lateReg,'#d32f2f');
+
+  // Legend
+  ctx.font='11px IBM Plex Mono';ctx.textAlign='left';
+  ctx.fillStyle='rgba(21,101,192,0.25)';ctx.fillRect(pad.l+10,pad.t+6,14,10);
+  ctx.fillStyle='#1565c0';ctx.fillRect(pad.l+10,pad.t+10,14,2);ctx.fillText('Early ± 90% CI',pad.l+30,pad.t+14);
+  ctx.fillStyle='rgba(211,47,47,0.25)';ctx.fillRect(pad.l+10,pad.t+24,14,10);
+  ctx.fillStyle='#d32f2f';ctx.fillRect(pad.l+10,pad.t+28,14,2);ctx.fillText('Late ± 90% CI',pad.l+30,pad.t+32);
+
+  // Comparison stats
+  const q10e=earlyReg.a+earlyReg.b*1, q10l=lateReg.a+lateReg.b*1;
+  const pctChange=((q10l-q10e)/q10e*100).toFixed(0);
+  // Check if late regression falls outside early bootstrap band at Tr=10
+  const bootEarlyAt10=bootEarlyLines.map(r=>r.a+r.b*1).sort((a,b)=>a-b);
+  const ci5=bootEarlyAt10[Math.floor(nBoot*0.05)], ci95=bootEarlyAt10[Math.floor(nBoot*0.95)];
+  const outsideBand = q10l < ci5 || q10l > ci95;
+
+  document.getElementById('statCompare').innerHTML=
+    `<strong>10-year flood estimate:</strong><br>Early: ~${Math.round(q10e).toLocaleString()} cfs<br>Late: ~${Math.round(q10l).toLocaleString()} cfs<br>Change: <span style="color:${pctChange>0?'var(--flood)':'var(--green)'}">${pctChange>0?'+':''}${pctChange}%</span><br><br>`+
+    `<strong>Bootstrap test (Tr=10):</strong><br>90% CI from stationarity null: [${Math.round(ci5).toLocaleString()}, ${Math.round(ci95).toLocaleString()}] cfs<br>Late-period estimate: ${Math.round(q10l).toLocaleString()} cfs — <strong style="color:${outsideBand?'var(--flood)':'var(--green)'}">${outsideBand?'OUTSIDE band → evidence against stationarity':'INSIDE band → consistent with stationarity'}</strong>`;
+
+  let insight;
+  if(!outsideBand){
+    insight=`<div class="concept-box"><strong>Verdict: Consistent with stationarity.</strong> The late-period flood frequency curve falls within the 90% bootstrap confidence band generated under the stationarity null hypothesis. The observed difference between early and late periods is within the range expected from sampling variability alone. The full record appears suitable for conventional frequency analysis.</div>
+    <p style="margin-top:1rem; font-size:0.9rem;">Try increasing the trend to +30%/decade or increasing the record length to see when the signal emerges from the noise.</p>`;
+  } else {
+    insight=`<div class="warning-box"><strong>Verdict: Evidence against stationarity.</strong> The late-period 10-year flood estimate (${Math.round(q10l).toLocaleString()} cfs) falls <em>outside</em> the 90% bootstrap confidence band expected under stationarity. This difference is larger than sampling variability alone can explain.</div>
+    <p style="margin-top:1rem; font-size:0.9rem;"><strong>Implications:</strong> Using the full record without accounting for this trend could lead to ${pctChange>0?'underestimation':'overestimation'} of design floods. Options include: (1) use only recent data, (2) apply trend-adjusted frequency analysis, or (3) investigate the physical cause — land use change, climate shift, or flow regulation.</p>
+    <p style="margin-top:0.5rem; font-size:0.9rem;">Try setting Trend to "None" to see that under true stationarity, the bands almost always overlap.</p>`;
+  }
+  document.getElementById('statInsight').innerHTML=insight;
+}
+
+// ==================== TAB 5: QUIZ ====================
+let quizData, quizReg;
+
+function initQuiz(){
+  // Generate a fixed quiz dataset (seeded random for consistency within session)
+  const seed = [42300,38100,55700,31200,27600,48200,22100,35800,60400,19700,
+    45600,28700,20200,16200,25400,13700,52300,17800,14600,31500,
+    46300,25100,12400,22800,15600,9800,11200,19400,12800,28400,
+    16800,8600,20500,35200,14300,24600,38900,33800,41200,47600,
+    55300,69800,43200,58400,51200,37400,95800,33400,26500,42600];
+  const n = seed.length;
+  const sorted = seed.map((q,i)=>({q,year:1960+i})).sort((a,b)=>b.q-a.q);
+  quizData = sorted.map((d,i)=>({rank:i+1,year:d.year,q:d.q,pex:(i+1)/(n+1),tr:(n+1)/(i+1)}));
+
+  const tooltipEl = document.getElementById('quizFFATooltip');
+  quizReg = drawFFAChartOnCanvas(document.getElementById('quizFFACanvas'), quizData, tooltipEl);
+}
+
+// Answer checking
+function checkCalcQ(qid){
+  const fb = document.getElementById(qid+'-fb');
+  fb.className='q-feedback'; fb.style.removeProperty('display');
+  let userAns, correct, tol, explanation;
+
+  if(qid==='qq1'){
+    userAns=parseFloat(document.getElementById('qq1-ans').value);
+    if(isNaN(userAns)){fb.textContent='Enter a number.';fb.className='q-feedback incorrect';return;}
+    // 10-yr flow from regression
+    correct = quizReg.a + quizReg.b * Math.log10(10);
+    tol = correct * 0.15; // 15% tolerance for reading
+    explanation = `The 10-year peak flow from the curve is approximately ${Math.round(correct).toLocaleString()} cfs. You read the curve at T_r = 10 on the x-axis and go up to the trend line, then across to the y-axis.`;
+  }
+  else if(qid==='qq2'){
+    userAns=parseFloat(document.getElementById('qq2-ans').value);
+    if(isNaN(userAns)){fb.textContent='Enter a number.';fb.className='q-feedback incorrect';return;}
+    correct = quizReg.a + quizReg.b * Math.log10(100);
+    tol = correct * 0.15;
+    explanation = `The 100-year peak flow from the curve is approximately ${Math.round(correct).toLocaleString()} cfs. At T_r = 100, read across from the fitted line to the y-axis.`;
+  }
+  else if(qid==='qq3'){
+    userAns=parseFloat(document.getElementById('qq3-ans').value);
+    if(isNaN(userAns)){fb.textContent='Enter a number.';fb.className='q-feedback incorrect';return;}
+    correct = 2; // 1/50 = 0.02 = 2%
+    tol = 0.1;
+    explanation = `P_ex = 1/T_r = 1/50 = 0.02 = 2%. There is a 2% chance of this flow being equaled or exceeded in any given year.`;
+  }
+  else if(qid==='qq4'){
+    userAns=parseFloat(document.getElementById('qq4-ans').value);
+    if(isNaN(userAns)){fb.textContent='Enter a number.';fb.className='q-feedback incorrect';return;}
+    correct = 100; // 1/0.01 = 100
+    tol = 0.5;
+    explanation = `T_r = 1/P_ex = 1/0.01 = 100 years.`;
+  }
+  else if(qid==='qq5'){
+    userAns=parseFloat(document.getElementById('qq5-ans').value);
+    if(isNaN(userAns)){fb.textContent='Enter a number.';fb.className='q-feedback incorrect';return;}
+    correct = 20; // 1/0.05 = 20
+    tol = 0.5;
+    explanation = `T_r = 1/P_ex = 1/0.05 = 20 years.`;
+  }
+  else if(qid==='qq6'){
+    userAns=parseFloat(document.getElementById('qq6-ans').value);
+    if(isNaN(userAns)){fb.textContent='Enter a number.';fb.className='q-feedback incorrect';return;}
+    correct = Math.round((1 - Math.pow(1 - 1/50, 50)) * 100); // ~64%
+    tol = 2;
+    explanation = `P = 1 − (1 − 1/50)^50 = 1 − (0.98)^50 = 1 − 0.364 = 0.636 ≈ ${correct}%. There is about a 64% chance of experiencing at least one 50-year flood in a 50-year span — not 100% as many people intuitively expect.`;
+  }
+  else if(qid==='qq7'){
+    userAns=parseFloat(document.getElementById('qq7-ans').value);
+    if(isNaN(userAns)){fb.textContent='Enter a number.';fb.className='q-feedback incorrect';return;}
+    correct = Math.round((1 - Math.pow(1 - 1/100, 30)) * 100); // ~26%
+    tol = 2;
+    explanation = `P = 1 − (1 − 1/100)^30 = 1 − (0.99)^30 = 1 − 0.740 = 0.260 ≈ ${correct}%. A house in the 100-year floodplain has roughly a 1-in-4 chance of flooding over a 30-year mortgage.`;
+  }
+  else if(qid==='qq8'){
+    userAns=parseFloat(document.getElementById('qq8-ans').value);
+    if(isNaN(userAns)){fb.textContent='Enter a number.';fb.className='q-feedback incorrect';return;}
+    correct = (40+1)/3; // 13.7
+    tol = 0.2;
+    explanation = `T_r = (n+1)/m = (40+1)/3 = 41/3 = 13.7 years. Using the Weibull formula with n=40 years and rank m=3.`;
+  }
+  else if(qid==='qq9'){
+    userAns=document.getElementById('qq9-ans').value;
+    if(!userAns){fb.textContent='Select an answer.';fb.className='q-feedback incorrect';return;}
+    const isCorrect = userAns === 'flashy';
+    fb.textContent = isCorrect ?
+      'Correct! The huge range between Q10 (850 cfs) and Q90 (0.5 cfs) — a ratio of 1,700:1 — indicates an extremely steep FDC, characteristic of a flashy, urban stream. A baseflow-dominated karst stream would have a much flatter FDC with Q90 much closer to Q10.' :
+      'Not quite. A Q10/Q90 ratio of 1,700:1 is extremely steep — this is a flashy stream. Baseflow-dominated karst streams have flat FDCs where low flows are sustained by groundwater, so Q90 would be much higher relative to Q10.';
+    fb.className = 'q-feedback ' + (isCorrect?'correct':'incorrect');
+    return;
+  }
+  else if(qid==='qq10'){
+    userAns=document.getElementById('qq10-ans').value;
+    if(!userAns){fb.textContent='Select an answer.';fb.className='q-feedback incorrect';return;}
+    const isCorrect = userAns === 'above';
+    fb.textContent = isCorrect ?
+      'Correct! Urbanization increases impervious area, which increases peak runoff. For any given recurrence interval, the post-urbanization flood magnitude will be higher, shifting the curve upward.' :
+      'Not quite. More impervious surface means more rapid runoff and higher peak flows. The post-urbanization curve plots above (higher flows for the same recurrence interval), not below.';
+    fb.className = 'q-feedback ' + (isCorrect?'correct':'incorrect');
+    return;
+  }
+
+  // Numerical check
+  const diff = Math.abs(userAns - correct);
+  if(diff <= tol){
+    fb.textContent = '✓ Correct! ' + explanation;
+    fb.className = 'q-feedback correct';
+  } else if(diff <= tol * 2.5){
+    fb.textContent = '≈ Close, but not quite. ' + explanation;
+    fb.className = 'q-feedback partial';
+  } else {
+    fb.textContent = '✗ Not correct. ' + explanation;
+    fb.className = 'q-feedback incorrect';
+  }
+}
+
+function scoreQuiz(){
+  let total=0, correct=0;
+  const ids=['qq1','qq2','qq3','qq4','qq5','qq6','qq7','qq8','qq9','qq10'];
+  ids.forEach(qid=>{
+    total++;
+    const fb=document.getElementById(qid+'-fb');
+    if(fb.classList.contains('correct')) correct++;
+    else if(fb.style.display==='none') checkCalcQ(qid); // auto-check unanswered
+  });
+  // Recount after auto-check
+  correct=0;
+  ids.forEach(qid=>{if(document.getElementById(qid+'-fb').classList.contains('correct'))correct++;});
+  const sc=document.getElementById('quizScore');
+  sc.style.display='block';
+  const pct=Math.round(correct/total*100);
+  sc.style.background=pct>=80?'#e8f5e9':pct>=60?'#fff8e1':'#fde8e8';
+  sc.style.color=pct>=80?'#2e7d32':pct>=60?'#f57f17':'#c62828';
+  sc.innerHTML=`<strong>${correct}/${total} correct (${pct}%)</strong>`;
+}
+
+// ==================== INIT ====================
+window.addEventListener('load',()=>{updateRI();updateRisk();});
+window.addEventListener('resize',()=>{
+  updateRI();updateRisk();
+  if(ffaRanked.length)drawFFAChart();
+  if(window._fdcData){drawFDCChart();buildFDCCompare();}
+  if(statData.length)updateSplit();
+  if(window._quizInit)initQuiz();
+});
+</script>
+</body>
+</html>
